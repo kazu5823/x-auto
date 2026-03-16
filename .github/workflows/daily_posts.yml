@@ -1,0 +1,46 @@
+name: Daily X Post Generation
+
+on:
+  schedule:
+    # 毎朝6:00 JST (21:00 UTC 前日) に実行
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: '投稿日付 (YYYY-MM-DD形式、空白で今日)'
+        required: false
+        default: ''
+
+jobs:
+  generate-posts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: claude/x-posts-ai-employee-Ngm4H
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install anthropic
+
+      - name: Generate posts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python generate_posts.py
+
+      - name: Commit and push generated posts
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          DATE=$(date +%Y-%m-%d)
+          git add posts/${DATE}.md
+          git diff --staged --quiet || git commit -m "chore: generate daily X posts for ${DATE}"
+          git push origin claude/x-posts-ai-employee-Ngm4H
